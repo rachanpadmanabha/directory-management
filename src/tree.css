@@ -1,0 +1,564 @@
+/* The tree is one nested list with two geometries.
+ *
+ * Narrow: an indented outline. Children sit below their directory.
+ * Wide:   the outline unrolled. Children sit to the right of their directory,
+ *         one column per level, so a path reads along a single line.
+ *
+ * Connectors are borders rather than backgrounds so they survive forced colours.
+ * Each item draws its own part of the line it hangs from:
+ *
+ *   .node::before   from the item above down to this row
+ *   .row::before    from the line across to this row
+ *   .node::after    from this row down to the next item
+ *   .leader         wide only: from a directory's name across to its contents
+ */
+
+.tree {
+  --row: 2rem;
+  --mid: calc(var(--row) / 2);
+  --tick: 0.6875rem;
+  --pad: 0.375rem;
+  --toggle: 1rem;
+
+  padding: 0.75rem 1rem 2rem;
+}
+
+@media (pointer: coarse) {
+  .tree {
+    --row: 2.75rem;
+  }
+}
+
+.node {
+  /* Set on every item, so a coloured route doesn't leak into the items below it. */
+  --upper: var(--color-line);
+  --lower: var(--color-line);
+
+  position: relative;
+  outline: none;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 11rem;
+  height: var(--row);
+  cursor: pointer;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  height: calc(var(--row) - 0.25rem);
+  padding-inline: var(--pad) 0.5rem;
+  border-radius: 0.25rem;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-kind='directory'] > .row .name {
+  font-weight: 550;
+}
+
+.suffix,
+.count {
+  color: var(--color-ink-2);
+  font-weight: 400;
+}
+
+.count {
+  flex: none;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.toggle {
+  flex: none;
+  width: var(--toggle);
+  height: var(--toggle);
+  color: var(--color-ink-2);
+}
+
+.toggle-upright {
+  transform-box: fill-box;
+  transform-origin: center;
+
+  &[data-open] {
+    scale: 1 0;
+  }
+}
+
+.leader {
+  display: none;
+}
+
+/* States */
+
+@media (hover: hover) {
+  .row:hover > .label {
+    background-color: var(--color-hover);
+  }
+}
+
+.row:active:not(:has(button:active)) > .label {
+  background-color: var(--color-press);
+}
+
+.node[aria-selected='true'] > .row > .label {
+  background-color: var(--color-wash);
+
+  & .name,
+  & .suffix,
+  & .count,
+  & .toggle {
+    color: var(--color-accent-strong);
+  }
+}
+
+.node:focus-visible > .row > .label {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.node[data-trail] > .row .toggle {
+  color: var(--color-accent);
+}
+
+/* Connectors */
+
+.group > .node::before,
+.group > .node::after,
+.group > .node > .row::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+.group > .node::before {
+  top: 0;
+  left: 0;
+  height: calc(var(--mid) + 1px);
+  border-left: 1px solid var(--upper);
+}
+
+.group > .node::after {
+  top: calc(var(--mid) + 1px);
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid var(--lower);
+}
+
+.group > .node:last-child::after {
+  display: none;
+}
+
+.group > .node > .row {
+  margin-left: var(--tick);
+
+  &::before {
+    top: var(--mid);
+    left: calc(var(--tick) * -1);
+    width: calc(var(--tick) + var(--pad));
+    border-top: 1px solid var(--upper);
+  }
+}
+
+/* Files have no toggle, so their line runs on to where the names start. */
+.group > .node[data-kind='file'] > .row {
+  & > .label {
+    padding-left: calc(var(--pad) + var(--toggle) + 0.5rem);
+  }
+  &::before {
+    width: calc(var(--tick) + var(--pad) + var(--toggle) + 0.125rem);
+  }
+}
+
+/* The route from the top level to the current item. */
+.node[data-trail] {
+  --upper: var(--color-accent);
+}
+
+.node[data-passed] {
+  --lower: var(--color-accent);
+
+  &::before {
+    border-color: var(--color-accent);
+  }
+}
+
+/* Narrow: the line drops from the middle of the directory's toggle. */
+.group {
+  margin-left: calc(var(--pad) + var(--toggle) / 2 - 0.5px);
+}
+
+.group .group {
+  margin-left: calc(var(--tick) + var(--pad) + var(--toggle) / 2 - 0.5px);
+}
+
+.group > .node:first-child::before {
+  top: calc(var(--toggle) / 2 - var(--mid));
+  height: calc(var(--row) - var(--toggle) / 2 + 1px);
+}
+
+/* The button for an entry's menu: on the selected row, and on the one pointed at. */
+
+.row-menu {
+  position: absolute;
+  right: 0.125rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.25rem;
+  color: var(--color-ink-2);
+  visibility: hidden;
+
+  &:active {
+    background-color: var(--color-press);
+    color: var(--color-ink);
+  }
+}
+
+@media (pointer: coarse) {
+  .row-menu {
+    right: 0;
+    width: 2.75rem;
+    height: 2.5rem;
+  }
+}
+
+.node[aria-selected='true'] > .row > .row-menu {
+  visibility: visible;
+  color: var(--color-accent-strong);
+}
+
+@media (hover: hover) {
+  .row:hover > .row-menu {
+    visibility: visible;
+  }
+
+  .row > .row-menu:hover {
+    background-color: var(--color-press);
+    color: var(--color-ink);
+  }
+}
+
+/* Leaves the name room beside the button. */
+.node[aria-selected='true'] > .row > .label {
+  padding-right: 2rem;
+}
+
+@media (pointer: coarse) {
+  .node[aria-selected='true'] > .row > .label {
+    padding-right: 3rem;
+  }
+}
+
+/* Moving */
+
+.node[data-cut] > .row > .label {
+  outline: 1px dashed var(--color-accent);
+  outline-offset: -1px;
+}
+
+.node[data-dragging] > .row > .label {
+  opacity: 0.55;
+}
+
+.node[data-drop] > .row > .label {
+  background-color: var(--color-wash);
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.app-main[data-drop] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -4px;
+}
+
+/* Saved changes, and the way back from them */
+
+.saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0 0.875rem 5rem 1.375rem;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+
+  & .button {
+    margin-left: -0.375rem;
+    font-size: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+  }
+}
+
+@media (width >= 40rem) {
+  .saved .button {
+    margin-left: 0;
+  }
+}
+
+/* Adding and renaming */
+
+.row:has(> .button-inline) {
+  gap: 0.375rem;
+  cursor: default;
+
+  &::before {
+    width: calc(var(--tick) + var(--pad)) !important;
+  }
+}
+
+.row > .button-inline:first-child {
+  margin-left: var(--pad);
+}
+
+.draft {
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  width: min(100%, 26rem);
+  min-width: 15rem;
+  height: auto;
+  min-height: var(--row);
+  padding-left: var(--pad);
+  cursor: default;
+
+  & input {
+    flex: 1;
+    min-width: 0;
+    height: calc(var(--row) - 0.25rem);
+    padding-inline: 0.5rem;
+    border: 1px solid var(--color-edge);
+    border-radius: 0.25rem;
+    background-color: var(--color-canvas);
+    user-select: text;
+
+    &::placeholder {
+      color: var(--color-ink-2);
+      opacity: 1;
+    }
+    &:focus-visible {
+      border-color: var(--color-accent);
+      outline: 1px solid var(--color-accent);
+      outline-offset: 0;
+    }
+    &[aria-invalid] {
+      border-color: var(--color-danger);
+      outline-color: var(--color-danger);
+    }
+  }
+
+  & .button {
+    height: calc(var(--row) - 0.25rem);
+    border-radius: 0.25rem;
+  }
+
+  & .draft-error {
+    flex-basis: 100%;
+    padding: 0.125rem 0.5rem 0.5rem;
+    color: var(--color-danger);
+    font-size: var(--text-sm);
+  }
+
+  /* A rename ends when something else is clicked. Its error lies over the rows
+     below, so they don't move out from under that click. */
+  &:not(:has(button)) {
+    z-index: 1;
+  }
+
+  &:not(:has(button)) .draft-error {
+    position: absolute;
+    top: calc(100% - 0.125rem);
+    left: var(--pad);
+    width: max-content;
+    max-width: 18rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--color-danger);
+    border-radius: 0.25rem;
+    background-color: var(--color-canvas);
+  }
+}
+
+/* iOS zooms into any field with text smaller than 16px. */
+@media (pointer: coarse) {
+  .draft input {
+    font-size: 1rem;
+  }
+}
+
+/* Wide */
+
+@container tree (width >= 62rem) {
+  .tree {
+    --col: clamp(11rem, calc((100cqi - 3rem) / 5.5), 21rem);
+    padding: 0.25rem 1.5rem 3rem;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .node {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .tree > .node {
+    padding-block: 0.25rem;
+    border-bottom: 1px solid var(--color-rule);
+  }
+
+  .row {
+    flex: none;
+    min-width: calc(var(--col) - var(--tick));
+    max-width: 40rem;
+  }
+
+  .tree > .node > .row {
+    min-width: var(--col);
+  }
+
+  .label {
+    flex: 0 1 auto;
+  }
+
+  /* An open directory keeps to its column, and stays in view beside its contents. */
+  .node[aria-expanded='true'] > .row {
+    position: sticky;
+    top: 0.25rem;
+    width: calc(var(--col) - var(--tick));
+  }
+
+  .tree > .node[aria-expanded='true'] > .row {
+    width: var(--col);
+  }
+
+  .leader {
+    display: block;
+    flex: 1;
+    align-self: flex-start;
+    min-width: 0.5rem;
+    margin-top: var(--mid);
+    margin-left: 0.375rem;
+    border-top: 1px solid var(--color-line);
+  }
+
+  .node[data-trail]:not([aria-selected='true']) > .row > .leader {
+    border-color: var(--color-accent);
+  }
+
+  .group,
+  .group .group {
+    margin-left: 0;
+  }
+
+  /* The leader brings the line in, level with the first item. */
+  .group > .node:first-child::before {
+    display: none;
+  }
+
+  /* Lies over the start of the leader, so the line meets the name when it's hidden. */
+  .row-menu {
+    position: relative;
+    right: auto;
+    z-index: 1;
+    flex: none;
+    margin-inline: 0.125rem -1.625rem;
+    background-color: var(--color-canvas);
+  }
+
+  .node[aria-selected='true'] > .row > .label {
+    padding-right: 0.5rem;
+  }
+
+  .draft {
+    width: 24rem;
+  }
+
+  .draft:not(:has(button)) {
+    width: calc(var(--col) - var(--tick));
+  }
+
+  .saved {
+    position: sticky;
+    left: 0;
+    width: max-content;
+    padding: 0 1.5rem 4rem 1.75rem;
+  }
+
+  .saved:has(.button) {
+    margin-top: -2rem;
+  }
+}
+
+/* Ultrawide: more room per row, not just more margin. */
+@container tree (width >= 110rem) {
+  .tree {
+    --row: 2.25rem;
+    font-size: 1rem;
+  }
+}
+
+/* Motion. Contents ease out from their directory when it is opened with a pointer.
+   Arrow keys get no animation: they repeat too fast for one to help. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .tree[data-input='pointer'] .toggle-upright {
+    transition: scale 140ms var(--ease-out);
+  }
+
+  .tree[data-input='pointer'] .group {
+    transition:
+      opacity 160ms var(--ease-out),
+      translate 160ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -0.25rem;
+    }
+  }
+
+  @container tree (width >= 62rem) {
+    .tree[data-input='pointer'] .group {
+      @starting-style {
+        translate: -0.375rem 0;
+      }
+    }
+  }
+
+}
+
+/* Points out where a new directory landed. The ring sits outside the row, so
+   the name stays readable while it fades. */
+.node[data-added] > .row > .label {
+  animation: added 900ms ease-out;
+}
+
+@keyframes added {
+  from {
+    box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--color-accent) 50%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 0.25rem transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  .node[aria-selected='true'] > .row > .label {
+    outline: 2px solid Highlight;
+  }
+  .node[data-trail],
+  .node[data-passed] {
+    --color-accent: Highlight;
+  }
+}

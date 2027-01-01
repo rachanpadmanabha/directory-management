@@ -1,68 +1,457 @@
-:root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+@import 'tailwindcss';
+@import './tree.css' layer(components);
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('./assets/fonts/atkinson-hyperlegible-next-latin.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
 }
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
+@theme {
+  --font-sans: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+
+  /* Two neutral layers: the tree sits on canvas, the bars around it on bar. */
+  --color-canvas: oklch(0.995 0.002 258);
+  --color-bar: oklch(0.969 0.005 258);
+  --color-hover: oklch(0.945 0.008 258);
+  --color-press: oklch(0.915 0.012 258);
+  --color-rule: oklch(0.905 0.008 258);
+
+  --color-ink: oklch(0.26 0.025 262);
+  --color-ink-2: oklch(0.48 0.022 262);
+
+  /* The tree's connector lines, and the control borders that need 3:1. */
+  --color-line: oklch(0.78 0.018 258);
+  --color-edge: oklch(0.62 0.02 258);
+
+  /* Blue is for the primary action, the selection and the route to it. */
+  --color-accent: oklch(0.51 0.185 259);
+  --color-accent-strong: oklch(0.45 0.175 260);
+  --color-on-accent: oklch(0.99 0.004 258);
+  --color-wash: oklch(0.935 0.036 258);
+
+  --color-danger: oklch(0.51 0.19 25);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-body {
-  margin: 0;
-  display: flex;
-  place-items: center;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
-}
-
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
-}
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
+@layer base {
   :root {
-    color: #213547;
-    background-color: #ffffff;
+    color-scheme: light dark;
+    scrollbar-color: var(--color-line) transparent;
+    -webkit-tap-highlight-color: transparent;
   }
-  a:hover {
-    color: #747bff;
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-canvas: oklch(0.205 0.011 262);
+      --color-bar: oklch(0.236 0.013 262);
+      --color-hover: oklch(0.268 0.016 262);
+      --color-press: oklch(0.31 0.02 262);
+      --color-rule: oklch(0.3 0.014 262);
+
+      --color-ink: oklch(0.935 0.006 258);
+      --color-ink-2: oklch(0.725 0.016 258);
+
+      --color-line: oklch(0.44 0.018 262);
+      --color-edge: oklch(0.58 0.02 262);
+
+      --color-accent: oklch(0.77 0.118 257);
+      --color-accent-strong: oklch(0.83 0.09 257);
+      --color-on-accent: oklch(0.2 0.04 262);
+      --color-wash: oklch(0.325 0.062 260);
+
+      --color-danger: oklch(0.77 0.13 22);
+    }
   }
+
+  body {
+    @apply bg-canvas font-sans text-base text-ink antialiased;
+    overscroll-behavior: none;
+  }
+
+  ::selection {
+    background-color: var(--color-wash);
+    color: var(--color-ink);
+  }
+
   button {
-    background-color: #f9f9f9;
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Shell. On small screens the target bar docks at the bottom, in reach of a
+     thumb. From 64rem it sits under the header, and from 84rem they are one bar. */
+  .app {
+    @apply grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-canvas;
+    grid-template-areas: 'header' 'main' 'target';
+  }
+
+  .app-header {
+    @apply grid items-center gap-x-2 gap-y-1.5 border-b border-rule bg-bar py-2;
+    grid-area: header;
+    grid-template: 'title actions' 'find find' / minmax(0, 1fr) auto;
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
+  }
+
+  .app-title {
+    @apply min-w-0;
+    grid-area: title;
+
+    & h1 {
+      @apply text-md leading-tight font-semibold;
+    }
+    & p {
+      @apply text-sm whitespace-nowrap text-ink-2 tabular-nums;
+    }
+  }
+
+  .app-actions {
+    @apply flex shrink-0 items-center gap-1;
+    grid-area: actions;
+  }
+
+  .app-main {
+    @apply overflow-auto overscroll-contain;
+    grid-area: main;
+    container: tree / inline-size;
+    scroll-padding: 1rem;
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+
+  .target-bar {
+    @apply flex items-center gap-3 border-t border-rule bg-bar pt-2;
+    grid-area: target;
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .target-add {
+    @apply order-last flex shrink-0 gap-2;
+  }
+
+  .target-to {
+    @apply hidden text-ink-2;
+  }
+
+  .target-path {
+    @apply min-w-0 flex-1 overflow-x-auto;
+    scrollbar-width: none;
+
+    & ol {
+      @apply flex w-max items-center;
+    }
+    /* The root crumb is itself a slash. It needs no separator, or a gap where one would be. */
+    & li:first-child .crumb {
+      @apply pr-1 text-right;
+    }
+    & li:nth-child(n + 3)::before {
+      @apply text-ink-2;
+      content: '/';
+    }
+  }
+
+  /* Fades the cut edge of a path too long to show, and only while it is cut. */
+  @supports (animation-timeline: scroll()) {
+    .target-path {
+      mask-image: linear-gradient(to right, transparent, black var(--path-fade));
+      animation: path-fade linear;
+      animation-timeline: scroll(self inline);
+    }
+  }
+
+  .crumb {
+    @apply h-8 min-w-6 rounded-sm px-1.5 whitespace-nowrap text-ink-2 pointer-coarse:h-11;
+    outline-offset: -2px;
+
+    &:active {
+      @apply bg-press;
+    }
+    &[aria-current] {
+      @apply font-medium text-ink;
+    }
+    @media (hover: hover) {
+      &:hover {
+        @apply bg-hover text-ink;
+      }
+    }
+  }
+
+  /* Find */
+  .find {
+    @apply flex h-9 min-w-0 items-center rounded-md border border-edge bg-canvas pl-2 pointer-coarse:h-11;
+    grid-area: find;
+    margin-right: 0.5rem;
+
+    &:focus-within {
+      border-color: var(--color-accent);
+      outline: 1px solid var(--color-accent);
+    }
+    & input {
+      @apply h-full min-w-0 flex-1 bg-transparent px-2 outline-none pointer-coarse:text-[1rem];
+
+      &::placeholder {
+        @apply text-ink-2 opacity-100;
+      }
+    }
+  }
+
+  .find-icon {
+    @apply text-ink-2;
+  }
+
+  .find-count {
+    @apply shrink-0 pr-2 text-sm whitespace-nowrap text-ink-2 tabular-nums;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .find-step {
+    @apply grid h-full w-7 shrink-0 place-items-center text-ink-2 pointer-coarse:w-11;
+    outline-offset: -2px;
+
+    &:last-child {
+      @apply rounded-r-md;
+    }
+    &:active {
+      @apply bg-press text-ink;
+    }
+    @media (hover: hover) {
+      &:hover {
+        @apply bg-hover text-ink;
+      }
+    }
+  }
+
+  /* What just happened, over the bottom of the tree. */
+  .notice {
+    @apply z-10 mx-4 mb-4 flex min-h-10 max-w-[calc(100%-2rem)] items-center gap-1 self-end justify-self-center rounded-md bg-ink px-4 text-canvas pointer-coarse:min-h-12;
+    grid-area: main;
+
+    &:has(button) {
+      @apply pr-1;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        opacity 160ms var(--ease-out),
+        translate 160ms var(--ease-out);
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 0.5rem;
+      }
+    }
+  }
+
+  .notice-text {
+    @apply min-w-0 py-2 wrap-anywhere;
+  }
+
+  .notice-undo {
+    @apply h-8 shrink-0 rounded-sm px-3 font-semibold underline underline-offset-4 pointer-coarse:h-11;
+    outline-color: currentColor;
+    outline-offset: -3px;
+
+    &:active {
+      opacity: 0.7;
+    }
+  }
+
+  /* Menu. `inset` and `margin` undo the browser's centring of popovers. */
+  .menu {
+    @apply fixed m-0 min-w-52 rounded-lg border border-rule bg-canvas p-1 text-ink;
+    inset: auto;
+    box-shadow: 0 4px 16px oklch(0.2 0.02 262 / 0.16);
+  }
+
+  .menu-item {
+    @apply flex h-8 w-full items-center justify-between gap-8 rounded-sm px-2.5 text-left pointer-coarse:h-11;
+
+    /* The pointer and the arrow keys share one highlight. */
+    &:focus {
+      @apply bg-hover outline-none;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: -2px;
+    }
+    &:active {
+      @apply bg-press;
+    }
+    @media (hover: hover) {
+      &:hover {
+        @apply bg-hover;
+      }
+    }
+  }
+
+  .menu-keys {
+    @apply font-sans text-sm text-ink-2 pointer-coarse:hidden;
+  }
+
+  @media (width >= 40rem) {
+    .app-header {
+      grid-template: 'title find actions' / 1fr 16rem auto;
+    }
+    .find {
+      @apply pointer-fine:h-8;
+      margin-right: 0;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .app {
+      @apply grid-rows-[auto_auto_minmax(0,1fr)];
+      grid-template-areas: 'header' 'target' 'main';
+    }
+    .app-header {
+      @apply border-b-0 pr-4 pl-6;
+    }
+    .target-bar {
+      @apply gap-2 border-t-0 border-b pt-0 pb-2 pl-6;
+    }
+    .target-add {
+      order: 0;
+    }
+    .target-to {
+      @apply -mr-1 inline pl-1;
+    }
+  }
+
+  @media (width >= 84rem) {
+    .app {
+      @apply grid-cols-[auto_minmax(0,1fr)_16rem_auto] grid-rows-[auto_minmax(0,1fr)];
+      grid-template-areas: 'title target find actions' 'main main main main';
+    }
+    .app-header {
+      display: contents;
+    }
+    .app-title,
+    .target-bar,
+    .app-actions {
+      @apply min-h-14 border-b border-rule bg-bar py-2;
+    }
+    .app-title {
+      @apply flex items-baseline gap-3 pr-8 pl-6 leading-10;
+
+      & h1 {
+        @apply leading-10;
+      }
+    }
+    .target-bar {
+      @apply px-0;
+    }
+    .app-actions {
+      @apply pr-4 pl-4;
+    }
+    .find {
+      @apply z-1 self-center;
+    }
+    /* The field is shorter than the bar, so the bar is drawn behind it. */
+    .app::before {
+      @apply border-b border-rule bg-bar;
+      grid-area: 1 / 1 / 2 / -1;
+      content: '';
+    }
+  }
+
+  /* Buttons */
+  .button {
+    /* The border only shows in forced colours, where backgrounds are dropped. */
+    @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-transparent px-3 text-base whitespace-nowrap select-none pointer-coarse:h-11;
+    transition:
+      background-color 120ms ease,
+      scale 140ms var(--ease-out);
+
+    @media (prefers-reduced-motion: no-preference) {
+      &:active:not([aria-disabled='true']) {
+        scale: 0.97;
+      }
+    }
+    &[aria-disabled='true'] {
+      @apply cursor-default text-ink-2 opacity-60;
+    }
+  }
+
+  .button-primary {
+    @apply bg-accent font-medium text-on-accent;
+
+    @media (hover: hover) {
+      &:hover {
+        @apply bg-accent-strong;
+      }
+    }
+  }
+
+  .button-outline {
+    @apply border-edge text-ink;
+
+    &:active {
+      @apply bg-press;
+    }
+    @media (hover: hover) {
+      &:hover {
+        @apply bg-hover;
+      }
+    }
+  }
+
+  .button-quiet {
+    @apply px-2.5 text-ink-2;
+
+    &:active:not([aria-disabled='true']) {
+      @apply bg-press text-ink;
+    }
+    @media (hover: hover) {
+      &:hover:not([aria-disabled='true']) {
+        @apply bg-hover text-ink;
+      }
+    }
+  }
+
+  .button-inline {
+    @apply relative h-7 border-edge px-2 text-ink pointer-coarse:h-10;
+
+    /* Fills the row on touch screens without the outlines of stacked buttons meeting. */
+    &::after {
+      @apply absolute -inset-0.5;
+      content: '';
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        @apply bg-hover;
+      }
+    }
+  }
+
+  .icon {
+    @apply size-4 shrink-0;
+  }
+}
+
+@property --path-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes path-fade {
+  1%,
+  to {
+    --path-fade: 1.5rem;
   }
 }
