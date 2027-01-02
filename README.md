@@ -101,6 +101,8 @@ An entry is `{ name, isOpen, files, type }`. It is a directory unless `type` is 
 
 Other commands: `npm run build`, `npm run preview`, `npm run lint` and `npm test`.
 
+The app is live at [directory-showcase.web.app](https://directory-showcase.web.app/), on Firebase Hosting. To publish, run `npm run build`, then `npx firebase-tools deploy --only hosting`.
+
 ## Usage
 
 **Browse.** Click a directory to open or close it. Click a file to select it.
